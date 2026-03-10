@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>仓库货物查询管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "微软雅黑", sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            padding: 10px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 20px;
+        }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        input, select, button {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            flex: 1;
+            min-width: 120px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .voice-btn {
+            background-color: #28a745;
+        }
+        .voice-btn:hover {
+            background-color: #218838;
+        }
+        .action-btns {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            font-size: 14px;
+        }
+        th {
+            background-color: #f8f9fa;
+        }
+        .edit-btn {
+            background-color: #ffc107;
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        .delete-btn {
+            background-color: #dc3545;
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        .import-export {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 400px;
+        }
+        .modal-content h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+        .close-btn {
+            background-color: #6c757d;
+            margin-top: 10px;
+        }
+        .save-btn {
+            background-color: #28a745;
+        }
+        .no-data {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>仓库货物查询管理系统</h1>
+        
+        <!-- 搜索区域 -->
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="输入商品名称/货区号模糊搜索">
+            <button id="text-search-btn">文字搜索</button>
+            <button id="voice-search-btn" class="voice-btn">语音搜索</button>
+        </div>
+
+        <!-- 功能按钮区 -->
+        <div class="action-btns">
+            <button id="add-btn">添加商品</button>
+            <button id="export-btn">导出数据</button>
+            <button id="import-btn">导入数据</button>
+            <input type="file" id="file-upload" accept=".xlsx,.xls,.csv" style="display: none;">
+        </div>
+
+        <!-- 数据表格 -->
+        <div class="table-container">
+            <table id="goods-table">
+                <thead>
+                    <tr>
+                        <th>商品名称</th>
+                        <th>货区号</th>
+                        <th>架子层数</th>
+                        <th>库存数量</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="goods-list">
+                    <!-- 数据会动态加载 -->
+                    <tr class="no-data">
+                        <td colspan="5">暂无数据，请添加商品</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 添加/编辑商品弹窗 -->
+    <div class="modal" id="edit-modal">
+        <div class="modal-content">
+            <h2 id="modal-title">添加商品</h2>
+            <div class="form-group">
+                <label for="goods-name">商品名称</label>
+                <input type="text" id="goods-name" required placeholder="例如：螺丝">
+            </div>
+            <div class="form-group">
+                <label for="goods-location">货区号</label>
+                <input type="text" id="goods-location" required placeholder="例如：A1">
+            </div>
+            <div class="form-group">
+                <label for="goods-layer">架子层数</label>
+                <input type="number" id="goods-layer" required min="1" placeholder="例如：3">
+            </div>
+            <div class="form-group">
+                <label for="goods-count">库存数量</label>
+                <input type="number" id="goods-count" required min="0" placeholder="例如：100">
+            </div>
+            <input type="hidden" id="goods-id">
+            <button class="save-btn" id="save-btn">保存</button>
+            <button class="close-btn" id="close-modal">关闭</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        // 初始化数据库（SQLite 本地存储）
+        let db;
+        function initDB() {
+            // 打开/创建数据库
+            const request = window.indexedDB.open("WarehouseDB", 1);
+            
+            // 数据库升级/创建表
+            request.onupgradeneeded = function(e) {
+                db = e.target.result;
+                // 创建商品表
+                if (!db.objectStoreNames.contains("goods")) {
+                    const objectStore = db.createObjectStore("goods", { keyPath: "id", autoIncrement: true });
+                    // 创建索引（支持模糊搜索）
+                    objectStore.createIndex("nameIndex", "name", { unique: false });
+                    objectStore.createIndex("locationIndex", "location", { unique: false });
+                }
+            };
+
+            request.onsuccess = function(e) {
+                db = e.target.result;
+                loadGoodsData(); // 加载数据
+            };
+
+            request.onerror = function(e) {
+                alert("数据库初始化失败：" + e.target.error.message);
+            };
+        }
+
+        // 加载商品数据
+        function loadGoodsData(filter = "") {
+            const transaction = db.transaction(["goods"], "readonly");
+            const objectStore = transaction.objectStore("goods");
+            const request = objectStore.openCursor();
+            const goodsList = document.getElementById("goods-list");
+            goodsList.innerHTML = "";
+
+            request.onsuccess = function(e) {
+                const cursor = e.target.result;
+                if (cursor) {
+                    const goods = cursor.value;
+                    // 模糊搜索过滤
+                    if (filter === "" || 
+                        goods.name.toLowerCase().includes(filter.toLowerCase()) || 
+                        goods.location.toLowerCase().includes(filter.toLowerCase())) {
+                        
+                        const tr = document.createElement("tr");
+                        tr.innerHTML = `
+                            <td>${goods.name}</td>
+                            <td>${goods.location}</td>
+                            <td>${goods.layer}</td>
+                            <td>${goods.count}</td>
+                            <td>
+                                <button class="edit-btn" onclick="editGoods(${goods.id})">编辑</button>
+                                <button class="delete-btn" onclick="deleteGoods(${goods.id})">删除</button>
+                            </td>
+                        `;
+                        goodsList.appendChild(tr);
+                    }
+                    cursor.continue();
+                } else {
+                    // 无数据时显示提示
+                    if (goodsList.children.length === 0) {
+                        goodsList.innerHTML = '<tr class="no-data"><td colspan="5">暂无数据，请添加商品</td></tr>';
+                    }
+                }
+            };
+        }
+
+        // 文字搜索
+        document.getElementById("text-search-btn").addEventListener("click", function() {
+            const keyword = document.getElementById("search-input").value.trim();
+            loadGoodsData(keyword);
+        });
+
+        // 语音搜索（适配手机语音识别）
+        document.getElementById("voice-search-btn").addEventListener("click", function() {
+            // 检查浏览器是否支持语音识别
+            if (!("webkitSpeechRecognition" in window) && !("SpeechRecognition" in window)) {
+                alert("您的浏览器不支持语音识别，请使用Chrome浏览器或更新系统");
+                return;
+            }
+
+            const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new Recognition();
+            recognition.lang = "zh-CN";
+            recognition.interimResults = false;
+
+            // 语音识别开始
+            recognition.start();
+            alert("请说出您要搜索的商品名称/货区号");
+
+            recognition.onresult = function(e) {
+                const keyword = e.results[0][0].transcript;
+                document.getElementById("search-input").value = keyword;
+                loadGoodsData(keyword);
+            };
+
+            recognition.onerror = function(e) {
+                alert("语音识别失败：" + e.error);
+            };
+        });
+
+        // 打开添加商品弹窗
+        document.getElementById("add-btn").addEventListener("click", function() {
+            document.getElementById("modal-title").textContent = "添加商品";
+            document.getElementById("goods-id").value = "";
+            document.getElementById("goods-name").value = "";
+            document.getElementById("goods-location").value = "";
+            document.getElementById("goods-layer").value = "";
+            document.getElementById("goods-count").value = "";
+            document.getElementById("edit-modal").style.display = "flex";
+        });
+
+        // 关闭弹窗
+        document.getElementById("close-modal").addEventListener("click", function() {
+            document.getElementById("edit-modal").style.display = "none";
+        });
+
+        // 保存商品（添加/编辑）
+        document.getElementById("save-btn").addEventListener("click", function() {
+            const id = document.getElementById("goods-id").value;
+            const name = document.getElementById("goods-name").value.trim();
+            const location = document.getElementById("goods-location").value.trim();
+            const layer = parseInt(document.getElementById("goods-layer").value);
+            const count = parseInt(document.getElementById("goods-count").value);
+
+            // 验证输入
+            if (!name || !location || isNaN(layer) || isNaN(count) || layer < 1 || count < 0) {
+                alert("请填写完整且正确的信息！");
+                return;
+            }
+
+            const goods = { name, location, layer, count };
+            const transaction = db.transaction(["goods"], "readwrite");
+            const objectStore = transaction.objectStore("goods");
+
+            if (id) {
+                // 编辑商品
+                goods.id = parseInt(id);
+                objectStore.put(goods);
+            } else {
+                // 添加商品
+                objectStore.add(goods);
+            }
+
+            transaction.oncomplete = function() {
+                document.getElementById("edit-modal").style.display = "none";
+                loadGoodsData(); // 重新加载数据
+                alert(id ? "商品编辑成功！" : "商品添加成功！");
+            };
+
+            transaction.onerror = function(e) {
+                alert("操作失败：" + e.target.error.message);
+            };
+        });
+
+        // 编辑商品
+        function editGoods(id) {
+            const transaction = db.transaction(["goods"], "readonly");
+            const objectStore = transaction.objectStore("goods");
+            const request = objectStore.get(id);
+
+            request.onsuccess = function(e) {
+                const goods = e.target.result;
+                document.getElementById("modal-title").textContent = "编辑商品";
+                document.getElementById("goods-id").value = goods.id;
+                document.getElementById("goods-name").value = goods.name;
+                document.getElementById("goods-location").value = goods.location;
+                document.getElementById("goods-layer").value = goods.layer;
+                document.getElementById("goods-count").value = goods.count;
+                document.getElementById("edit-modal").style.display = "flex";
+            };
+        }
+
+        // 删除商品
+        function deleteGoods(id) {
+            if (!confirm("确定要删除该商品吗？")) return;
+
+            const transaction = db.transaction(["goods"], "readwrite");
+            const objectStore = transaction.objectStore("goods");
+            objectStore.delete(id);
+
+            transaction.oncomplete = function() {
+                loadGoodsData();
+                alert("商品删除成功！");
+            };
+        }
+
+        // 导出数据到Excel
+        document.getElementById("export-btn").addEventListener("click", function() {
+            const transaction = db.transaction(["goods"], "readonly");
+            const objectStore = transaction.objectStore("goods");
+            const request = objectStore.getAll();
+
+            request.onsuccess = function(e) {
+                const goodsList = e.target.result;
+                if (goodsList.length === 0) {
+                    alert("暂无数据可导出！");
+                    return;
+                }
+
+                // 转换为Excel格式
+                const ws = XLSX.utils.json_to_sheet(goodsList.map(item => ({
+                    "商品名称": item.name,
+                    "货区号": item.location,
+                    "架子层数": item.layer,
+                    "库存数量": item.count
+                })));
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "仓库数据");
+                
+                // 下载文件
+                XLSX.writeFile(wb, "仓库货物数据_" + new Date().toLocaleDateString() + ".xlsx");
+            };
+        });
+
+        // 导入数据
+        document.getElementById("import-btn").addEventListener("click", function() {
+            document.getElementById("file-upload").click();
+        });
+
+        document.getElementById("file-upload").addEventListener("change", function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: "array" });
+                    const wsname = wb.SheetNames[0];
+                    const ws = wb.Sheets[wsname];
+                    const json = XLSX.utils.sheet_to_json(ws);
+
+                    if (json.length === 0) {
+                        alert("导入的文件无数据！");
+                        return;
+                    }
+
+                    // 验证数据格式
+                    const requiredFields = ["商品名称", "货区号", "架子层数", "库存数量"];
+                    const firstRow = json[0];
+                    const hasAllFields = requiredFields.every(field => field in firstRow);
+                    if (!hasAllFields) {
+                        alert("导入文件格式错误！请确保包含：商品名称、货区号、架子层数、库存数量 列");
+                        return;
+                    }
+
+                    // 批量导入/更新数据
+                    const transaction = db.transaction(["goods"], "readwrite");
+                    const objectStore = transaction.objectStore("goods");
+
+                    json.forEach(item => {
+                        const name = item["商品名称"];
+                        const location = item["货区号"];
+                        const layer = parseInt(item["架子层数"]);
+                        const count = parseInt(item["库存数量"]);
+
+                        if (!name || !location || isNaN(layer) || isNaN(count)) return;
+
+                        // 先查询是否存在相同名称+货区的商品，存在则更新库存，不存在则新增
+                        const getRequest = objectStore.index("nameIndex").getAll(name);
+                        getRequest.onsuccess = function(e) {
+                            const existingGoods = e.target.result.filter(g => g.location === location);
+                            if (existingGoods.length > 0) {
+                                const goods = existingGoods[0];
+                                goods.count = count; // 替换库存（如需累加可改为 goods.count += count）
+                                objectStore.put(goods);
+                            } else {
+                                objectStore.add({ name, location, layer, count });
+                            }
+                        };
+                    });
+
+                    transaction.oncomplete = function() {
+                        loadGoodsData();
+                        alert("数据导入成功！共处理 " + json.length + " 条数据");
+                        document.getElementById("file-upload").value = ""; // 清空文件选择
+                    };
+
+                } catch (err) {
+                    alert("导入失败：" + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // 页面加载时初始化
+        window.onload = function() {
+            initDB();
+
+            // 点击空白处关闭弹窗
+            window.addEventListener("click", function(e) {
+                const modal = document.getElementById("edit-modal");
+                if (e.target === modal) {
+                    modal.style.display = "none";
+                }
+            });
+
+            // 移动端适配：回车搜索
+            document.getElementById("search-input").addEventListener("keydown", function(e) {
+                if (e.key === "Enter") {
+                    document.getElementById("text-search-btn").click();
+                }
+            });
+        };
+    </script>
+</body>
+</html>
